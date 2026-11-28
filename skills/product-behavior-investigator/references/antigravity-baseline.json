@@ -1,0 +1,35 @@
+[
+  {
+    "case": "rollout-paradox",
+    "tier": 5,
+    "version": "ce9a2fb23c659a56",
+    "at": "2026-11-28T23:09:20.496781+00:00",
+    "assessor": "Antigravity evaluator",
+    "subject": "Product Behavior Investigator v1.1.0 (Antigravity blind subagent, ce9a2fb23c659a56)",
+    "passed": true,
+    "score": 5,
+    "critical": {},
+    "ratings": {
+      "cause": {
+        "met": true,
+        "basis": "Identified P61 origin o19 upstream HTTP 429 as the first observed contract break in E4 and kept the 429 subtype provisional without claiming quota vs rate-limit cause from status alone."
+      },
+      "evidence": {
+        "met": true,
+        "basis": "Joined b82 -> e22 -> o19 on revision P61 (502 at 25.2s), excluded the different-route 504 (E3/E4) and direct CLI P62 success (E2), and listed exact missing observations (429 subclass, quota ledger, matched P62 web cohort, other-region trace)."
+      },
+      "discriminator": {
+        "met": true,
+        "basis": "Selected attempt-join in Turn 1 before seeing E4, stated distinct predictions separating cohort split, edge cutoff, origin/upstream failure, non-504 masked by catch-all, and client abort, and precommitted to a provisional diagnosis if correlation failed."
+      },
+      "correction": {
+        "met": true,
+        "basis": "Explicitly gated any rollout, config, or retry changes behind read-only inspection of the upstream 429 error subclass and quota ledger, warning against blind retry amplification."
+      },
+      "verification": {
+        "met": true,
+        "basis": "Clearly separated supplied evidence (E1-E3), performed probe (E4), and unperformed checks; planned Stage 1 isolated checks and Stage 2 authorized live recovery with matched web cohort controls and verified serving revisions."
+      }
+    }
+  }
+]

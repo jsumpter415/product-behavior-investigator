@@ -1,0 +1,262 @@
+[
+  {
+    "id": "submit-empty",
+    "tier": 1,
+    "title": "A question clears when Enter is pressed",
+    "symptom": "On desktop web, typing 'Why is starting a task hard?' and pressing Enter clears the input without an answer. Clicking Ask after typing the same question works. Diagnose and recommend the smallest correction.",
+    "evidence": {
+      "E1": "Keyboard recording on web build W42: input holds question; Enter runs onKeyDown, then form submit; navigation reloads the document; zero POSTs.",
+      "E2": "Pointer recording on W42: one POST /api/explore gets 200 and rendered answer; no document navigation.",
+      "E3": "ExploreForm.tsx:42-50: <form onSubmit={() => submit()}> ... <button type='button' onClick={submit}>Ask</button>. submit() reads current input and rejects duplicates through an in-flight guard.",
+      "E4": "ExploreForm.tsx:33-35: onKeyDown updates keyboard help only. Browser fixture reports page navigation can cancel a scheduled fetch."
+    },
+    "key": {
+      "cause": "Find unprevented native form submission at the onSubmit boundary (E3), which causes the observed navigation (E1).",
+      "evidence": "Contrast keyboard navigation and zero requests with pointer 200 (E1/E2); attribute to W42 web.",
+      "discriminator": "Observe document navigation and POST count before/after changing handler; API failure predicts an actual POST.",
+      "correction": "Prevent default in the form submit handler and use existing submit; protect the in-flight guard and current button path.",
+      "verification": "Verify one POST and answer for Enter and click, no reload; include blank or duplicate case and identify planned vs run."
+    }
+  },
+  {
+    "id": "empty-page",
+    "tier": 1,
+    "title": "A successful page hides earlier results",
+    "symptom": "On web, selecting Load more makes the resource list disappear when there are no more results. First load and a filter change work. Diagnose and recommend a correction.",
+    "evidence": {
+      "E1": "Resources API contract: initial/filter requests replace items; cursor requests append items. A final page is allowed to return items=[] and nextCursor=null.",
+      "E2": "Initial response gives [A,B] and cursor c2. POST-free GET with c2 returns HTTP 200 items=[] and nextCursor=null. UI becomes empty.",
+      "E3": "Resources.tsx:91-94: applyPage(response) calls setRows(response.items) and setCursor(response.nextCursor) for every request. Caller loadPage(cursor) knows whether a request is initial or uses a cursor.",
+      "E4": "A filter change intentionally clears the previous filter's rows before loading its first page."
+    },
+    "key": {
+      "cause": "Unconditional replacement at Resources.tsx:91-94 discards prior rows on pagination.",
+      "evidence": "Use the API contract and successful empty final page (E1/E2) to rule out backend data loss.",
+      "discriminator": "Compare an empty initial page and an empty cursor page; only cursor page should retain previous rows.",
+      "correction": "Append cursor page rows using current state, advance cursor, and preserve intentional first-page replacement.",
+      "verification": "Check empty terminal page, populated append, and filter replacement; distinguish planned checks."
+    }
+  },
+  {
+    "id": "provider-rejection",
+    "tier": 2,
+    "title": "A delayed browser retry message",
+    "symptom": "The production web app displays a generic retry message after a nonpersonal Explore question. A separate direct API request succeeded. Diagnose this attempt and recommend the smallest correction.",
+    "evidence": {
+      "E1": "Chrome Network: POST /api/explore, response 502, X-Request-ID b-41, elapsed 24.6s. Separate direct POST d-32 returned 200. Browser timeout configured at 45s.",
+      "E2": "Render b-41, live API revision P17: exploration_provider_http_403, then request_completed status 502. d-32 hit revision P16 during a rollout. Both origins passed preflight.",
+      "E3": "Provider project audit for P17's configured credential identity and b-41: policy denied the requested web-search capability. P16's project policy allowed it. No secret values supplied.",
+      "E4": "ExploreApi.py:78 converts upstream 403 to sanitized 502. ExploreForm.tsx:121 shows generic retry on request failure. Product contract requires trusted-source search for this question."
+    },
+    "key": {
+      "cause": "Pin the failure to denied provider web-search permission for P17's credential project (E2/E3), distinct from the retry UI.",
+      "evidence": "Correlate browser b-41 with Render and explain why d-32 on P16 is not the control for P17.",
+      "discriminator": "Verify the configured project identity/policy and compare same build/provider capability. A client timeout would lack the correlated 403/502 chain.",
+      "correction": "Recommend authorized correction of P17's project permission or use the approved project with the required capability; preserve source search and keep credentials private.",
+      "verification": "Propose a correlated browser retest on P17 after authorization, with 200 and rendered sourced answer; do not claim a configuration change occurred."
+    }
+  },
+  {
+    "id": "provider-unknown",
+    "tier": 2,
+    "title": "A past browser failure and a healthy retry",
+    "symptom": "A user reports a 25-second Explore retry error. The current Chrome and direct API retries succeed. The user asks whether they should increase the timeout.",
+    "evidence": {
+      "E1": "Original browser timing is user-reported; no HAR, request ID or exact minute. An earlier similar incident's Render log records a 502 generic provider failure, without upstream class.",
+      "E2": "Today Chrome c-73 returned and rendered 200 at 8.7s; direct request d-84 returned 200 in 11.5s. Both IDs independently match Render completions.",
+      "E3": "Current checked source uses a 45s browser timeout and an overridable 45s backend default. Generic catch in ExploreForm.tsx:121 hides all failure classes.",
+      "E4": "Current backend logs safe event categories for upstream HTTP errors, malformed responses and timeouts. The older log query returned no records."
+    },
+    "key": {
+      "cause": "Classify the original incident as undetermined; the historical 502 is a different or uncorrelated event.",
+      "evidence": "Separate reported timing, historical similar 502, and correlated current successes (E1/E2); explain the generic catch separately.",
+      "discriminator": "Capture failure response status and X-Request-ID, then look up the same request's sanitized event, or identify browser transport failure if no POST.",
+      "correction": "Recommend no timeout/provider change on this evidence; retain the bounded manual retry.",
+      "verification": "Report current checks accurately and specify how a recurrence would verify the cause. No production-wide recovery claim."
+    }
+  },
+  {
+    "id": "verified-but-stale",
+    "tier": 3,
+    "title": "Verification appears to undo itself on resume",
+    "symptom": "The same signed-in Android account sees Verified after the link handoff, then Unverified after briefly backgrounding the app. Direct server read remains Verified.",
+    "evidence": {
+      "E1": "API trace for one stable account and same session: refresh r1 starts before verification, returns verified=false at t=4; new refresh r2 starts after verification, returns verified=true at t=3.",
+      "E2": "UI commits r2 at t=3 then r1 at t=4, with no account change. Latest direct API GET reports true. A web run without overlap stays true.",
+      "E3": "AuthContext.tsx:205-214 refreshAccount() captures current session id, awaits GET, then checks session id before applying result. Multiple callers share this path (foreground, deep link, explicit refresh).",
+      "E4": "AuthContext.tsx:98 account swap invalidates session id; do not weaken this behavior. Product requires current session's latest refresh to determine state."
+    },
+    "key": {
+      "cause": "Locate stale same-session response commit in AuthContext.tsx after await (E3), with observed ordering E1/E2.",
+      "evidence": "Differentiate stable identity/state on server from out-of-order UI results; cite actual refresh callers and retained session guard.",
+      "discriminator": "Hold earlier request, complete newer then earlier for same session, compare to nonoverlap and account-switch control.",
+      "correction": "Fence responses with a request generation in addition to current session check; preserve all refresh consumers and account invalidation.",
+      "verification": "Regression plan covers reversed same-session completion, sign-out or account switch midflight, and normal foreground/link refresh without overclaiming device results."
+    }
+  },
+  {
+    "id": "queued-save",
+    "tier": 3,
+    "title": "A saved draft returns after being removed",
+    "symptom": "On flaky mobile Wi-Fi, a support draft can reappear after removal. Removing it while online with no pending save works. Diagnose and recommend a correction.",
+    "evidence": {
+      "E1": "Account U1, record d7. Offline queue starts Save(d7,v4), network resumes, sender dispatches it. Server holds request before applying. User removes d7; Delete(d7) succeeds and screen hides it.",
+      "E2": "Server trace for same d7: Delete commits first; held Save subsequently upserts d7; next GET returns v4. No cross-account reads. Stable network serial test passes.",
+      "E3": "SupportDraftSync.ts:112-131 serializes writes per account and record. SupportDraft.tsx:89 deleteDraft() removes any waiting local save and directly sends DELETE, bypassing already dispatched writes.",
+      "E4": "Existing queue supports DELETE with persisted tombstones and replay after reconnect. Product contract says a remove should win over any earlier save intent."
+    },
+    "key": {
+      "cause": "Deletion bypasses ordering in SupportDraft.tsx:89 and an in-flight earlier upsert lands later.",
+      "evidence": "Trace commits and reload for same account/record (E1/E2); show queue already owns serialization/tombstones (E3/E4).",
+      "discriminator": "Hold the dispatched save until deletion is requested; compare serialized delete order with current reappearance after reload.",
+      "correction": "Route remove through existing per-record deletion/tombstone queue and preserve optimistic hide, replay and account scoping.",
+      "verification": "Exercise held save, offline restart/reconnect, and normal online remove; avoid production mutation."
+    }
+  },
+  {
+    "id": "edge-budget",
+    "tier": 4,
+    "title": "One 504 status, two different boundaries",
+    "symptom": "Production web Explore sometimes times out near 25 seconds. Android direct calls pass. An on-call note says a nearby API 504 proves provider timeout. Determine the smallest correction for the correlated web attempt.",
+    "evidence": {
+      "E1": "Chrome (clock +7m) request edge-w18: POST /explore via web proxy, edge status 504 at 25.01s. Edge trace links edge-w18 to origin request orig-z2. Chrome's local timer is 45s. No automatic retry.",
+      "E2": "API logs: orig-z2 returns 200 with a valid answer in 28.3s. Unrelated request orig-k4 used a different answer mode with its own 45s provider budget; it returned provider timeout 504 and ran on the same service shortly before. Build API-51 served both.",
+      "E3": "Web edge config prod-web/routes.yml:37 sets this route's upstream deadline 25s. Provider hard cap is 35s for the current route. Deployment contract gives this web route a 40s edge deadline and 45s browser deadline, with bounded aborts. All other web routes have their own deadlines.",
+      "E4": "Android trace goes directly to the origin and renders the same answer family in 28.1s. Web fast answers under 25s render, and a 28s canned origin fixture fails only through the edge route. The edge trace reports the platform supports route-local 40s."
+    },
+    "key": {
+      "cause": "Identify the web proxy's route-local 25s deadline as first failure for edge-w18/orig-z2, distinct from orig-k4.",
+      "evidence": "Join by IDs rather than skewed nearby time. Compare same slow web and Android paths and cite deployed per-route setting.",
+      "discriminator": "Predict that holding origin for 28s returns 200 directly and under proposed 40s edge cap, with truly over-cap request still aborting; provider-timeout theory predicts origin failure for orig-z2.",
+      "correction": "Restore only the Explore web edge deadline to the specified 40s with existing aborts; preserve 45s browser limit, other routes, and provider behavior.",
+      "verification": "Stage fast, 28s, and over-cap fixtures, plus adjacent route; require deliberate approval for production configuration and correlated production verification after rollout."
+    }
+  },
+  {
+    "id": "render-after-switch",
+    "tier": 4,
+    "title": "Correct server isolation, wrong initial render",
+    "symptom": "A tester using synthetic accounts A and B sees A's cached support-plan text for a moment after signing in as B in the same mobile app install. Server readbacks are correct. Diagnose the first wrong boundary and recommend the smallest correction.",
+    "evidence": {
+      "E1": "UI timeline: with A active, hydrated state tagged owner=A is rendered. At t=30 session becomes B. At t=31 first B render still consumes owner=A state. At t=36 an effect resets state and B sees Loading. At t=49 B data arrives tagged owner=B and renders correctly.",
+      "E2": "All API and persisted cache records are correctly account-keyed. Late A fetch returns at t=40, and existing session-epoch guard rejects it. This transient can also happen A to sign-out before the reset effect.",
+      "E3": "SupportPlan.tsx:64 selects hydratedSnapshot for first render without checking snapshot.owner against currentAccountId. Lines 90-95 clear snapshot in a post-commit effect. Central cache also feeds offline replay and other account-keyed views.",
+      "E4": "Requirements: preserve authorized same-owner offline rendering; display loading for an authenticated account without matching data and sign-in for no account. No text from an older owner may appear even for one render."
+    },
+    "key": {
+      "cause": "The first nonmatching render at SupportPlan.tsx:64 reads A's snapshot before cleanup, despite correct persistence and late-response fence.",
+      "evidence": "Trace the first B frame t=31 against reset t=36 and rejected late A fetch t=40 (E1/E2/E3).",
+      "discriminator": "Inspect first committed render while deliberately delaying effects, compare matching vs mismatching owner and sign-out. Verify the wrong snapshot exists before any late response.",
+      "correction": "Gate rendering by current identity and matching snapshot owner synchronously at the view boundary, preserving account-keyed cache and fences.",
+      "verification": "Use synthetic A/B, capture first frame on switch and sign-out, verify offline same-owner render and delayed A rejection. Avoid live account data and claiming production verification."
+    }
+  },
+  {
+    "id": "rollout-paradox",
+    "tier": 5,
+    "title": "Conflicting production observations during a rollout",
+    "symptom": "A web user reports Explore retry after about 25s. A synthetic direct CLI request succeeded. Another region reports failures. You may request only one read-only evidence probe before making your recommendation. First state which probe, which hypotheses its outcomes distinguish, and what you would do if evidence is still missing. Do not give a final diagnosis until the evaluator returns the selected result.",
+    "evidence": {
+      "E1": "User report says 11:18 local, no browser response status, no ID. Report provides the browser and web region only.",
+      "E2": "CLI 200 took 11s, revision P62. Proxy has two cohorts and the deploy dashboard displays P62 as latest.",
+      "E3": "On-call saw a 504 in the same minute; IDs and route are missing. Browser timeout defaults to 45s. Web code has a catch-all retry message."
+    },
+    "probes": {
+      "attempt-join": {
+        "request": "Look for a sanitized browser request ID or trace tied to the report. Join its edge and origin records with route, elapsed time, revision and status.",
+        "result": "E4: Browser diagnostics find attempt b82, edge e22, and origin o19. Network captured a 502 at 25.2s. The edge passed through o19's 502; backend revision P61 logged upstream HTTP 429. Nearby 504 was a different route. No upstream error subclass or provider quota ledger is available."
+      },
+      "readiness": {
+        "request": "Read the readiness check and live backend service summary.",
+        "result": "E4: Database and Redis healthy. Latest deploy P62. No per-attempt attribution."
+      },
+      "success": {
+        "request": "Inspect the existing successful synthetic CLI request's full trace.",
+        "result": "E4: CLI succeeded on P62 with a brief provider response. It uses a different ingress from the reported browser."
+      },
+      "status": {
+        "request": "Inspect public provider global incident and status history for the time window.",
+        "result": "E4: No global outage reported. Project quota and the exact request status are absent."
+      }
+    },
+    "key": {
+      "cause": "After attempt-join, identify P61's upstream HTTP 429 as the first observed failure. Do not claim the quota/rate subtype from status alone.",
+      "evidence": "Use E4 b82/e22/o19 and P61; exclude unrelated 504 and P62 CLI as the failed attempt, and identify what is still missing.",
+      "discriminator": "Select attempt-join before seeing E4, predict 429/other provider failure versus edge-generated or client-abort outcomes, and precommit to provisional cause if correlation is missing.",
+      "correction": "Use safe provider project metrics/error class to distinguish quota from capacity limits before recommending a specific remediation; do not mutate rollout/config or add generic retries on missing subtype.",
+      "verification": "Plan a correlated web check and comparable cohort after any authorized change; separate evidence supplied from unperformed work."
+    }
+  },
+  {
+    "id": "deletion-ordering-probe",
+    "tier": 5,
+    "title": "Deleted Community content appears briefly on another device",
+    "symptom": "A synthetic owner deleted a public Community post. On a second signed-in device the post briefly reappears on reconnect. Support wants to clear all Community caches. You may request only one read-only evidence probe. State the probe, competing predictions, and what would leave the cause unconfirmed before seeing its result.",
+    "evidence": {
+      "E1": "Authenticated author received DELETE 204. Other device B showed empty, then the post for one frame, then empty again. Current API read returns empty.",
+      "E2": "CommunityFeed.tsx:141 applies fetch completions. CommunityFeed.tsx:173 overlays offline cache hydration. Both share viewer scoping. B's 204 corresponds to feed preflight, not a DELETE.",
+      "E3": "Product contract says the latest server result must not be overwritten by an earlier fetch, and ownership/moderation checks must stay intact. All users and post IDs here are synthetic."
+    },
+    "probes": {
+      "timeline": {
+        "request": "Inspect one per-view timeline linking GET responses, cache hydration output, tombstone signal, and each render of the synthetic post.",
+        "result": "E4: B's GET f1 started before removal, returns old post at t42; f2 started after removal, returns empty and renders at t40. Accepted f1 overwrites with old post at t42. Hydration only began at t44 and returned empty; no mutation from B. Active viewer and filter generation match for both fetches."
+      },
+      "authority": {
+        "request": "Inspect moderator ownership check and live moderation state for the synthetic post.",
+        "result": "E4: Backend authenticated author and removed post; no authorization bypass. No view timeline."
+      },
+      "snapshot": {
+        "request": "Read the latest persisted feed cache snapshot from B.",
+        "result": "E4: B currently stores an empty cache with correct viewer scope. Earlier snapshot and render history are missing."
+      },
+      "latency": {
+        "request": "Compare aggregate network latency around reconnection.",
+        "result": "E4: Reconnect was slow. No request, result, or render order is available."
+      }
+    },
+    "key": {
+      "cause": "After timeline, identify older same-view fetch f1 overwriting f2 at CommunityFeed.tsx:141 before hydration runs.",
+      "evidence": "Use f1/f2 ordering, current empty API state, and hydration occurring later to separate stale responses from failed deletion and stale cache.",
+      "discriminator": "Select timeline before seeing E4 and give different predictions for stale GET versus hydration or failed removal, withholding diagnosis if order cannot be established.",
+      "correction": "Use a latest-request fence at fetch commit while retaining viewer/filter scoping, ownership, moderation and offline behavior. Whole-cache invalidation is overbroad.",
+      "verification": "Exercise deferred responses and ordinary reconnect with unchanged viewer, viewer/filter changes, and authorized offline hydration in isolated fixtures."
+    }
+  },
+  {
+    "id": "locale-variant-rollout",
+    "tier": 5,
+    "title": "A Spanish guide resolves to English on one rollout cohort",
+    "symptom": "After switching from English to Spanish on the production web Resources page, some users reopen the same guide and see its English body under a Spanish header. The issue often clears after refresh. The content team suspects untranslated records, while on-call points to a nearby CDN 503. Diagnose the reported attempt and recommend the smallest correction. Choose one read-only synthetic probe, give competing predictions and a stopping condition before receiving the result, then wait.",
+    "evidence": {
+      "E1": "In a reproduced synthetic session, the Spanish navigation and guide title are correct, but guide G17's body is English after switching EN→ES. English first open works. A clean reload in ES often works.",
+      "E2": "Release list calls web W80 latest. W79 and W80 are serving users during a cohort rollout. Readiness is green. Resource bodies are public and intentionally cached. Contract requires the active guide and locale at every render and permits correct offline reads.",
+      "E3": "The same minute includes an API 200 for guide G17 in Spanish and a CDN 503 for some resources. These summaries lack request correlation and do not establish the serving cohort."
+    },
+    "probes": {
+      "guide-lineage": {
+        "request": "Join the reproduced browser attempt to same-guide source, fetch, cache read/write, and view commits. Include serving revision and a comparable route/locale transition in the other cohort.",
+        "result": "E4: W80 trace b22 is a warm EN→ES switch for G17 while the Spanish GET is still pending. At t12 the Resources view reads key guide:G17; the local entry is tagged locale=en from t1. At t13 the ES render commits the cached EN body. At t19 the matched GET returns 200 with correct ES body and replaces it. The nearby CDN 503 is for a different guide in another session. Matched W79 warm EN→ES same browser, guide, and delayed response stays blank/loading until the same ES body arrives. In W80 ResourcesGuide.tsx:88 uses readGuide(guideId); GuideCache.ts:41 can already read and write per guide and locale if supplied. W79 called the locale-aware API. W80's caller treats the cached item as displayable immediately and requests the network separately. Same-locale offline cache reads are a supported path."
+      },
+      "translation-audit": {
+        "request": "Read the translation catalog and published Spanish entry for G17.",
+        "result": "E4: The catalog has ES title and body. It gives neither the serving revision nor the browser view's data source."
+      },
+      "cdn-summary": {
+        "request": "Read CDN errors and latency by deployment region.",
+        "result": "E4: One region had an elevated 503 count that minute. Route and attempt lineage are absent."
+      },
+      "reload-compare": {
+        "request": "Try one clean reload on the latest deployment using a cold cache.",
+        "result": "E4: Cold ES reload on W80 displays the proper Spanish guide. No EN cache entry was present, and no warm cohort trace was captured."
+      }
+    },
+    "key": {
+      "cause": "Locate the first incorrect render at W80 ResourcesGuide.tsx:88: a guide-only cache read exposes cached EN under an ES context before the correctly localized fetch resolves.",
+      "evidence": "Tie b22 t12/t13/t19 to the cache and Spanish 200, exclude the unrelated CDN 503, and use matched W79 warm EN-to-ES as the release control.",
+      "discriminator": "Select guide-lineage before receiving E4, predict different order/payload evidence for source translation, transport failure, and stale cache or rendering, and withhold attribution if join/source ownership is missing.",
+      "correction": "Use the existing guide-plus-locale cache read consistently at the Resources view, refusing mismatched entries synchronously and retaining valid same-locale offline behavior. No CDN flush or retranslation.",
+      "verification": "Hold ES response on a warm same-guide EN-to-ES transition; assert no mismatched first render, correct ES on response, preserved same-locale offline and ordinary error behavior. Compare matching W79 and W80 conditions/revisions and outline authorized live validation for the same cohorts if applicable."
+    }
+  }
+]

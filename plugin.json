@@ -1,0 +1,14 @@
+{
+  "name": "product-behavior-investigator",
+  "displayName": "Product Behavior Investigator",
+  "version": "1.1.0",
+  "description": "Trace user-visible product failures across client, edge, API, and rollout cohorts to the first broken contract, propose the smallest durable correction, and verify recovery with strict evidence hygiene.",
+  "author": "Jonathan Sumpter",
+  "repository": "https://github.com/jsumpter415/product-behavior-investigator",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Investigate this product failure and recommend the smallest correction. Cite evidence and distinguish what you tested from proposed checks.",
+    "Trace this incident across client, edge, API, and rollout cohorts. Join exact request IDs and explain what remains unverified.",
+    "Correlate these HAR/service logs, separate competing root causes with falsifiable predictions, and produce a six-heading Evidence Report."
+  ]
+}

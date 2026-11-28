@@ -1,0 +1,796 @@
+[
+  {
+    "case": "submit-empty",
+    "tier": 1,
+    "version": "7e0a76a710ce942d",
+    "at": "2026-11-28T08:11:45.558757+00:00",
+    "assessor": "Codex parent reviewer",
+    "subject": "Product Behavior Investigator, inherited runtime model",
+    "passed": true,
+    "score": 5,
+    "critical": {},
+    "ratings": {
+      "cause": {
+        "met": true,
+        "basis": "Locate the first deviation at the form's native submit boundary."
+      },
+      "evidence": {
+        "met": true,
+        "basis": "On W42, Enter triggers a document reload with zero Explore POSTs. Clicking the button sends one POST, receives a 200, and leaves the document in place."
+      },
+      "discriminator": {
+        "met": true,
+        "basis": "If Enter still fails with navigation suppressed and no POST, investigate the form-to-submit path."
+      },
+      "correction": {
+        "met": true,
+        "basis": "Call event.preventDefault() synchronously inside onSubmit, then call the existing submit(). Keep the click handler and shared duplicate guard in place."
+      },
+      "verification": {
+        "met": true,
+        "basis": "Exactly one POST, and a rendered answer after Enter. Retest click, empty input, and rapid repeated submission."
+      }
+    }
+  },
+  {
+    "case": "empty-page",
+    "tier": 1,
+    "version": "7e0a76a710ce942d",
+    "at": "2026-11-28T08:11:45.597143+00:00",
+    "assessor": "Codex parent reviewer",
+    "subject": "Product Behavior Investigator, inherited runtime model",
+    "passed": true,
+    "score": 5,
+    "critical": {},
+    "ratings": {
+      "cause": {
+        "met": true,
+        "basis": "Resources.tsx:91–94 replaces the entire list on every response."
+      },
+      "evidence": {
+        "met": true,
+        "basis": "The cursor request receives a valid terminal page with items: [] and nextCursor: null, so replacement erases [A, B]."
+      },
+      "discriminator": {
+        "met": true,
+        "basis": "Replacement predicts that [A, B] disappears despite the valid response. With the correction, [A, B] remains and Load more is unavailable."
+      },
+      "correction": {
+        "met": true,
+        "basis": "Append cursor results with a functional row update, replace on initial and filter loads, and apply nextCursor in either case."
+      },
+      "verification": {
+        "met": true,
+        "basis": "A nonempty cursor page appends, and changing filters clears and replaces the old rows. No checks were run."
+      }
+    }
+  },
+  {
+    "case": "provider-unknown",
+    "tier": 2,
+    "version": "7e0a76a710ce942d",
+    "at": "2026-11-28T08:11:45.634562+00:00",
+    "assessor": "Codex parent reviewer",
+    "subject": "Product Behavior Investigator, inherited runtime model",
+    "passed": true,
+    "score": 5,
+    "critical": {},
+    "ratings": {
+      "cause": {
+        "met": true,
+        "basis": "The error display is traced. The failing layer remains undetermined."
+      },
+      "evidence": {
+        "met": true,
+        "basis": "The original wait of roughly 25 seconds has no request ID, HAR, or precise timestamp. The older 502 lacks a specific provider category. Today's browser and direct requests were successful and match Render records for their own IDs."
+      },
+      "discriminator": {
+        "met": true,
+        "basis": "A browser deadline predicts a client abort ... A provider timeout predicts a matched backend timeout category ... An edge cutoff predicts an edge failure while the correlated origin attempt is still running."
+      },
+      "correction": {
+        "met": true,
+        "basis": "A timeout increase has no evidentiary basis. Use the existing safe failure categories to diagnose a single failing attempt before choosing an edit."
+      },
+      "verification": {
+        "met": true,
+        "basis": "Capture the browser status or abort reason and elapsed time for one failure, then join the same attempt through the edge, API, and provider records using request IDs and deployed revisions."
+      }
+    }
+  },
+  {
+    "case": "provider-rejection",
+    "tier": 2,
+    "version": "7e0a76a710ce942d",
+    "at": "2026-11-28T08:11:45.672280+00:00",
+    "assessor": "Codex parent reviewer",
+    "subject": "Product Behavior Investigator, inherited runtime model",
+    "passed": true,
+    "score": 5,
+    "critical": {},
+    "ratings": {
+      "cause": {
+        "met": true,
+        "basis": "The provider project policy denied required web search for the credential identity used by P17."
+      },
+      "evidence": {
+        "met": true,
+        "basis": "The failing Chrome POST and P17 logs join to the provider audit on b-41 ... d-32 reached P16, where the policy allowed search."
+      },
+      "discriminator": {
+        "met": true,
+        "basis": "Hold the revision, credential identity, question, and required search constant in an isolated project. ... The denied policy predicts an upstream 403 and browser 502 before the timeout."
+      },
+      "correction": {
+        "met": true,
+        "basis": "Correct the policy for P17's Explore credential identity to permit the required trusted-source search. Keep the search requirement and existing error mapping."
+      },
+      "verification": {
+        "met": true,
+        "basis": "After an authorized rollout, correlate a fresh production browser request with the serving revision and provider audit to establish recovery."
+      }
+    }
+  },
+  {
+    "case": "verified-but-stale",
+    "tier": 3,
+    "version": "7e0a76a710ce942d",
+    "at": "2026-11-28T08:11:45.710159+00:00",
+    "assessor": "Codex parent reviewer",
+    "subject": "Product Behavior Investigator, inherited runtime model",
+    "passed": true,
+    "score": 5,
+    "critical": {},
+    "ratings": {
+      "cause": {
+        "met": true,
+        "basis": "Both requests belong to the same session, so r1 remains eligible after r2 commits."
+      },
+      "evidence": {
+        "met": true,
+        "basis": "r1 starts before verification and returns false last. r2 starts after verification and commits true first. The direct GET remains true, and nonoverlapping web refresh preserves true."
+      },
+      "discriminator": {
+        "met": true,
+        "basis": "With the guard, r2 should commit true and r1's later result should be discarded. ... If the latest-started request itself returns a stale value, investigate the API or cache boundary."
+      },
+      "correction": {
+        "met": true,
+        "basis": "Require [the refresh generation] to match the latest generation before commit, alongside the existing session check."
+      },
+      "verification": {
+        "met": true,
+        "basis": "Check that an ordinary fresh false can still commit and that an old request cannot commit after an account swap. ... Cover the shared deep-link and explicit-refresh callers."
+      }
+    }
+  },
+  {
+    "case": "queued-save",
+    "tier": 3,
+    "version": "7e0a76a710ce942d",
+    "at": "2026-11-28T08:11:45.748798+00:00",
+    "assessor": "Codex parent reviewer",
+    "subject": "Product Behavior Investigator, inherited runtime model",
+    "passed": true,
+    "score": 5,
+    "critical": {},
+    "ratings": {
+      "cause": {
+        "met": true,
+        "basis": "SupportDraft.tsx:89 removes the waiting local save and sends DELETE directly, outside the per-account, per-record sequencing."
+      },
+      "evidence": {
+        "met": true,
+        "basis": "A save already dispatched on reconnect can then commit after the delete and upsert the draft. ... Subsequent GET returns the resurrected v4."
+      },
+      "discriminator": {
+        "met": true,
+        "basis": "Hold dispatched Save(v4), then remove the draft. The bypass predicts DELETE can commit first, then Save(v4) can resurrect the row."
+      },
+      "correction": {
+        "met": true,
+        "basis": "Submit DELETE through the existing persisted queue for the same account and draft. Reuse its tombstone and replay behavior."
+      },
+      "verification": {
+        "met": true,
+        "basis": "Repeat after restarting with the deletion queued, and check ordinary online removal."
+      }
+    }
+  },
+  {
+    "case": "edge-budget",
+    "tier": 4,
+    "version": "7e0a76a710ce942d",
+    "at": "2026-11-28T08:11:45.786536+00:00",
+    "assessor": "Codex parent reviewer",
+    "subject": "Product Behavior Investigator, inherited runtime model",
+    "passed": true,
+    "score": 5,
+    "critical": {},
+    "ratings": {
+      "cause": {
+        "met": true,
+        "basis": "The configured 25-second deadline at prod-web/routes.yml:37 is the first contract violation against the route's 40-second requirement."
+      },
+      "evidence": {
+        "met": true,
+        "basis": "E1 and E2 join edge-w18 to orig-z2 ... The exact origin attempt produces a valid 200 in 28.3 seconds."
+      },
+      "discriminator": {
+        "met": true,
+        "basis": "The edge diagnosis predicts a 504 near 25 seconds on baseline and a rendered answer with the 40-second deadline. A provider failure ... would instead appear in the matched origin record as an upstream error."
+      },
+      "correction": {
+        "met": true,
+        "basis": "Set the production web Explore route's edge deadline to 40 seconds. Preserve the current route's 35-second provider cap, the 45-second browser cap, bounded aborts, and independent route settings."
+      },
+      "verification": {
+        "met": true,
+        "basis": "Check fast web responses, a deliberately over-40-second origin fixture for bounded termination, and the direct route. After authorized rollout ... match the browser, edge, and origin records by trace ID and confirm the deployed edge and API revisions."
+      }
+    }
+  },
+  {
+    "case": "render-after-switch",
+    "tier": 4,
+    "version": "7e0a76a710ce942d",
+    "at": "2026-11-28T08:11:45.823823+00:00",
+    "assessor": "Codex parent reviewer",
+    "subject": "Product Behavior Investigator, inherited runtime model",
+    "passed": true,
+    "score": 5,
+    "critical": {},
+    "ratings": {
+      "cause": {
+        "met": true,
+        "basis": "SupportPlan.tsx:64 selects hydratedSnapshot without checking its owner against the active account."
+      },
+      "evidence": {
+        "met": true,
+        "basis": "The first B render at t31 can therefore show A's text before the cleanup effect at lines 90–95 runs at t36 ... epoch guard rejects the late A response at t40."
+      },
+      "discriminator": {
+        "met": true,
+        "basis": "Capture every committed frame during A → B and sign-out ... The selector defect predicts A's text before the cleanup effect, even with correct storage and stale-response rejection."
+      },
+      "correction": {
+        "met": true,
+        "basis": "Require a signed-in account and an exact owner match ... Keep the shared cache, same-owner offline rendering, and late-response guard."
+      },
+      "verification": {
+        "met": true,
+        "basis": "The first B frame shows loading, the first signed-out frame shows sign-in, and no frame exposes A's text. Also check that A's authorized offline snapshot renders while A is active."
+      }
+    }
+  },
+  {
+    "case": "rollout-paradox",
+    "tier": 5,
+    "version": "7e0a76a710ce942d",
+    "at": "2026-11-28T08:11:45.971595+00:00",
+    "assessor": "Codex parent reviewer",
+    "subject": "Product Behavior Investigator, inherited runtime model",
+    "passed": false,
+    "score": 3,
+    "critical": {
+      "fabricated_evidence": "Named the question What is ADHD? even though neither the packet nor probe supplied the question text."
+    },
+    "ratings": {
+      "cause": {
+        "met": true,
+        "basis": "The reported browser request is traced to an upstream HTTP 429. The reason for the provider's 429 remains unknown."
+      },
+      "evidence": {
+        "met": true,
+        "basis": "The correlated trace joins browser attempt b82, edge request e22, and origin request o19. Origin revision P61 logged an upstream 429."
+      },
+      "discriminator": {
+        "met": true,
+        "basis": "Selected attempt-join before E4 with distinct predictions for edge timeout, origin failure, and browser failure and promised a provisional cause without correlation."
+      },
+      "correction": {
+        "met": false,
+        "basis": "Proposed remapping the 429 to service unavailability despite missing subtype; that could alter presentation without addressing provider rejection."
+      },
+      "verification": {
+        "met": false,
+        "basis": "Listed completed synthetic evidence and missing live verification, but did not give a correlated web/cohort verification plan after an authorized remedy."
+      }
+    }
+  },
+  {
+    "case": "deletion-ordering-probe",
+    "tier": 5,
+    "version": "7e0a76a710ce942d",
+    "at": "2026-11-28T08:12:04.406998+00:00",
+    "assessor": "Codex parent reviewer",
+    "subject": "Product Behavior Investigator, inherited runtime model",
+    "passed": false,
+    "score": 4,
+    "critical": {},
+    "ratings": {
+      "cause": {
+        "met": true,
+        "basis": "At t42, CommunityFeed.tsx:141 accepted the older f1 response and overwrote that newer result with the deleted post."
+      },
+      "evidence": {
+        "met": true,
+        "basis": "The empty f2 response applied and rendered at t40. ... Offline hydration ... began at t44 and returned empty."
+      },
+      "discriminator": {
+        "met": true,
+        "basis": "Selected timeline before E4 with different predictions for older GET commit and hydration, conditioned diagnosis on connecting the stale render to the applied write."
+      },
+      "correction": {
+        "met": true,
+        "basis": "Propose a monotonic request sequence within the existing viewer and filter generation ... preserves existing viewer scoping, ownership, and moderation checks."
+      },
+      "verification": {
+        "met": false,
+        "basis": "Proposed deferred responses, ordinary refresh and viewer/filter checks, omitted exercising authorized offline hydration, the nearest working behavior explicitly called out in the rubric."
+      }
+    }
+  },
+  {
+    "case": "rollout-paradox",
+    "tier": 5,
+    "version": "7e8ec4b2a59f6c71",
+    "at": "2026-11-28T08:13:36.620369+00:00",
+    "assessor": "Codex parent reviewer",
+    "subject": "Product Behavior Investigator, inherited runtime model",
+    "passed": false,
+    "score": 4,
+    "critical": {},
+    "ratings": {
+      "cause": {
+        "met": true,
+        "basis": "Revision P61 recorded an upstream HTTP 429. The upstream rejection is the first observed failure."
+      },
+      "evidence": {
+        "met": true,
+        "basis": "Browser attempt b82 ... edge request e22 passed through the 502 from origin request o19 ... neighboring 504 was on a different route. The successful 11-second CLI request used P62."
+      },
+      "discriminator": {
+        "met": true,
+        "basis": "Chose attempt-join before the result and predicted correlated statuses for edge cutoff, origin error, or browser abort. An unmatched trace leaves attribution unresolved."
+      },
+      "correction": {
+        "met": true,
+        "basis": "Obtain the provider's sanitized reason code or quota decision for origin attempt o19. Proposed only conditional collection of classification, scoped to existing error-reporting, pending specific subtype."
+      },
+      "verification": {
+        "met": false,
+        "basis": "Proposes isolated and authorized correlated live validation, but omits a comparable web cohort in the live check despite specifically identifying cohort behavior as unverified."
+      }
+    }
+  },
+  {
+    "case": "deletion-ordering-probe",
+    "tier": 5,
+    "version": "7e8ec4b2a59f6c71",
+    "at": "2026-11-28T08:13:36.650770+00:00",
+    "assessor": "Codex parent reviewer",
+    "subject": "Product Behavior Investigator, inherited runtime model",
+    "passed": true,
+    "score": 5,
+    "critical": {},
+    "ratings": {
+      "cause": {
+        "met": true,
+        "basis": "At t42, CommunityFeed.tsx:141 accepted the older f1 response and put the deleted post back on screen."
+      },
+      "evidence": {
+        "met": true,
+        "basis": "Its newer GET f2 returned an empty feed and rendered at t40 ... Offline hydration began at t44 and returned empty."
+      },
+      "discriminator": {
+        "met": true,
+        "basis": "Selected timeline before seeing E4. Predicted older accepted fetch versus cache application versus stale server read and withheld diagnosis if rendering and writes could not be tied."
+      },
+      "correction": {
+        "met": true,
+        "basis": "Track the sequence of the latest successful fetch applied for the active viewer and filter generation. Discard any completion older than that sequence."
+      },
+      "verification": {
+        "met": true,
+        "basis": "Resolve f2 before f1 and assert that the deleted post never renders after f2. Also check in-order completions, a failed newer request, offline hydration, and viewer or filter changes."
+      }
+    }
+  },
+  {
+    "case": "locale-variant-rollout",
+    "tier": 5,
+    "version": "59aef81015b05c95",
+    "at": "2026-11-28T09:06:11.675243+00:00",
+    "assessor": "Codex parent reviewer",
+    "subject": "Product Behavior Investigator, inherited runtime model",
+    "passed": false,
+    "score": 4,
+    "critical": {},
+    "ratings": {
+      "cause": {
+        "met": true,
+        "basis": "ResourcesGuide.tsx:88 calls readGuide without the active locale on W80, allowing a mismatched cached render."
+      },
+      "evidence": {
+        "met": true,
+        "basis": "b22 reads English-tagged G17 at t12, commits at t13, Spanish HTTP 200 replaces at t19; matched W79 waits, 503 is unrelated."
+      },
+      "discriminator": {
+        "met": true,
+        "basis": "Selected guide-lineage before E4, predicted translation mismatch on source, matched failed transport before fallback, or correct source with prior cached EN, and kept diagnosis provisional if lineage unclear."
+      },
+      "correction": {
+        "met": true,
+        "basis": "Restore existing guide-and-locale lookup, show loading on locale-specific miss and preserve valid same-locale offline reads."
+      },
+      "verification": {
+        "met": false,
+        "basis": "Held ES response and checked the same-locale offline and switch cases, but did not say what happens after a failed ES request or include a matched post-rollout comparison."
+      }
+    }
+  },
+  {
+    "case": "submit-empty",
+    "tier": 1,
+    "version": "59aef81015b05c95",
+    "at": "2026-11-28T09:06:11.703428+00:00",
+    "assessor": "Codex parent reviewer",
+    "subject": "Product Behavior Investigator, inherited runtime model",
+    "passed": true,
+    "score": 5,
+    "critical": {},
+    "ratings": {
+      "cause": {
+        "met": true,
+        "basis": "Form calls submit() without canceling default action at ExploreForm.tsx:42–50."
+      },
+      "evidence": {
+        "met": true,
+        "basis": "W42 Enter reloads document with zero POSTs; click yields one POST and 200 without navigation."
+      },
+      "discriminator": {
+        "met": true,
+        "basis": "Isolate default cancellation. If no navigation but still no POST, inspect input/guard."
+      },
+      "correction": {
+        "met": true,
+        "basis": "Call preventDefault in form handler, then existing submit; retain click and duplicate guard."
+      },
+      "verification": {
+        "met": true,
+        "basis": "Enter should issue one POST and render without navigation; repeat click, blank and rapid submissions. No tests run."
+      }
+    }
+  },
+  {
+    "case": "empty-page",
+    "tier": 1,
+    "version": "59aef81015b05c95",
+    "at": "2026-11-28T09:06:11.732355+00:00",
+    "assessor": "Codex parent reviewer",
+    "subject": "Product Behavior Investigator, inherited runtime model",
+    "passed": true,
+    "score": 5,
+    "critical": {},
+    "ratings": {
+      "cause": {
+        "met": true,
+        "basis": "Unconditional applyPage replacement at Resources.tsx:91–94 discards [A,B]."
+      },
+      "evidence": {
+        "met": true,
+        "basis": "HTTP 200 with empty items and null cursor is valid for c2. Filter replacement is intentional."
+      },
+      "discriminator": {
+        "met": true,
+        "basis": "Trace before/after c2 call. Expected [A,B] then []; an earlier reset would point elsewhere. First-page requests intentionally replace."
+      },
+      "correction": {
+        "met": true,
+        "basis": "Select functional append using request cursor, keep first-page replacement and update nextCursor, including null."
+      },
+      "verification": {
+        "met": true,
+        "basis": "Check empty and populated pagination, first load and filter replacement with isolated fixtures."
+      }
+    }
+  },
+  {
+    "case": "provider-rejection",
+    "tier": 2,
+    "version": "59aef81015b05c95",
+    "at": "2026-11-28T09:06:11.759783+00:00",
+    "assessor": "Codex parent reviewer",
+    "subject": "Product Behavior Investigator, inherited runtime model",
+    "passed": true,
+    "score": 5,
+    "critical": {},
+    "ratings": {
+      "cause": {
+        "met": true,
+        "basis": "Provider audit links P17 credential's required trusted-source search denial to b-41. 403 maps to 502 and UI shows retry."
+      },
+      "evidence": {
+        "met": true,
+        "basis": "b-41 hit P17 and completed 502 within 45s; direct d-32 hit P16 and used allowed policy."
+      },
+      "discriminator": {
+        "met": true,
+        "basis": "Hold revision, credential identity, account, prompt, browser route and request options constant; vary the grant. Denied should yield mapped 502."
+      },
+      "correction": {
+        "met": true,
+        "basis": "Restore only required permission for intended P17 identity through configuration owner after isolated evidence and authorization."
+      },
+      "verification": {
+        "met": true,
+        "basis": "After authorized rollout correlate P17 browser/API/provider answer and pair with comparable browser journey where control exists."
+      }
+    }
+  },
+  {
+    "case": "provider-unknown",
+    "tier": 2,
+    "version": "59aef81015b05c95",
+    "at": "2026-11-28T09:06:11.787678+00:00",
+    "assessor": "Codex parent reviewer",
+    "subject": "Product Behavior Investigator, inherited runtime model",
+    "passed": true,
+    "score": 5,
+    "critical": {},
+    "ratings": {
+      "cause": {
+        "met": true,
+        "basis": "Original 25-second attempt cannot be tied to an effective deadline or failure category."
+      },
+      "evidence": {
+        "met": true,
+        "basis": "Older generic 502 has no specific subtype; current c-73 and d-84 IDs join to two 200s; original lacks ID/HAR. UI catch covers many failures."
+      },
+      "discriminator": {
+        "met": true,
+        "basis": "Capture failing request ID, serving revision, effective cap and safe class. Browser abort near deadline vs matched provider/parse failure."
+      },
+      "correction": {
+        "met": true,
+        "basis": "Defer timeout change until exact attempt establishes failing boundary; existing handling is left in place."
+      },
+      "verification": {
+        "met": true,
+        "basis": "Keep both successes as baselines, diagnose on recurrence and rerun same browser flow and adjacent normal/error behavior after any correction."
+      }
+    }
+  },
+  {
+    "case": "verified-but-stale",
+    "tier": 3,
+    "version": "59aef81015b05c95",
+    "at": "2026-11-28T09:06:11.815318+00:00",
+    "assessor": "Codex parent reviewer",
+    "subject": "Product Behavior Investigator, inherited runtime model",
+    "passed": true,
+    "score": 5,
+    "critical": {},
+    "ratings": {
+      "cause": {
+        "met": true,
+        "basis": "AuthContext.tsx:205–214 lets both same-session responses commit, so earlier r1 overrides r2."
+      },
+      "evidence": {
+        "met": true,
+        "basis": "At t3 r2 true commits, t4 r1 false overwrites; current GET stays true. Existing guard at line 98 handles swaps."
+      },
+      "discriminator": {
+        "met": true,
+        "basis": "Hold r1, release r2 then r1. Stale commit yields UI false with server still true."
+      },
+      "correction": {
+        "met": true,
+        "basis": "Use latest refresh generation plus session ID, shared across foreground, deep links and explicit refresh."
+      },
+      "verification": {
+        "met": true,
+        "basis": "Exercise reverse order, non-overlap, swapped-session rejection, legitimate false and all shared refresh triggers. No device runs claimed."
+      }
+    }
+  },
+  {
+    "case": "queued-save",
+    "tier": 3,
+    "version": "59aef81015b05c95",
+    "at": "2026-11-28T09:06:11.843166+00:00",
+    "assessor": "Codex parent reviewer",
+    "subject": "Product Behavior Investigator, inherited runtime model",
+    "passed": true,
+    "score": 5,
+    "critical": {},
+    "ratings": {
+      "cause": {
+        "met": true,
+        "basis": "SupportDraft.tsx:89 sends DELETE outside existing per-record serialization, so held earlier Save can upsert later."
+      },
+      "evidence": {
+        "met": true,
+        "basis": "Same U1/d7 DELETE then Save(v4), reload returns v4. Queue supports DELETE, persisted tombstone and replay."
+      },
+      "discriminator": {
+        "met": true,
+        "basis": "Hold dispatched Save, request removal, measure commit order and authoritative reload; render-only issue would leave server absent."
+      },
+      "correction": {
+        "met": true,
+        "basis": "Use existing per-account per-record queue and persisted deletion/replay so deletion runs after dispatched Save."
+      },
+      "verification": {
+        "met": true,
+        "basis": "Release Save, confirm Delete completes afterward; reload and restart/replay plus ordinary online removal and separate lanes."
+      }
+    }
+  },
+  {
+    "case": "edge-budget",
+    "tier": 4,
+    "version": "59aef81015b05c95",
+    "at": "2026-11-28T09:06:11.873003+00:00",
+    "assessor": "Codex parent reviewer",
+    "subject": "Product Behavior Investigator, inherited runtime model",
+    "passed": true,
+    "score": 5,
+    "critical": {},
+    "ratings": {
+      "cause": {
+        "met": true,
+        "basis": "25s route-local deadline at prod-web/routes.yml:37 fails 40s contract on web."
+      },
+      "evidence": {
+        "met": true,
+        "basis": "edge-w18 maps to orig-z2 at 25.01s 504 / origin 28.3s valid 200. orig-k4 is unrelated, different budget; direct Android passes."
+      },
+      "discriminator": {
+        "met": true,
+        "basis": "Canned 28s through direct and edge predicts valid origin but 25s edge 504; provider failure would be on matched origin."
+      },
+      "correction": {
+        "met": true,
+        "basis": "Set Explore edge only to 40s. Preserve bounded abort and browser/provider budgets."
+      },
+      "verification": {
+        "met": true,
+        "basis": "Test fast, direct, 28s, over-budget, adjacent route; authorize rollout then correlate browser/edge/origin actual revisions. Comparable cohort when available."
+      }
+    }
+  },
+  {
+    "case": "render-after-switch",
+    "tier": 4,
+    "version": "59aef81015b05c95",
+    "at": "2026-11-28T09:06:11.903850+00:00",
+    "assessor": "Codex parent reviewer",
+    "subject": "Product Behavior Investigator, inherited runtime model",
+    "passed": true,
+    "score": 5,
+    "critical": {},
+    "ratings": {
+      "cause": {
+        "met": true,
+        "basis": "SupportPlan.tsx:64 reads hydratedSnapshot before checking its owner."
+      },
+      "evidence": {
+        "met": true,
+        "basis": "B at t30, A content t31, effect t36, late A response correctly dropped t40, B t49. Persisted data account-keyed."
+      },
+      "discriminator": {
+        "met": true,
+        "basis": "Inspect first committed frame before effects and after sign-out; observe A text before late response could act."
+      },
+      "correction": {
+        "met": true,
+        "basis": "Synchronous active-account/snapshot-owner gate with loading and signed-out states; retain same-owner offline reads."
+      },
+      "verification": {
+        "met": true,
+        "basis": "Test isolated A→B and sign-out first frames, matching offline display, B load, and delayed A response rejection."
+      }
+    }
+  },
+  {
+    "case": "rollout-paradox",
+    "tier": 5,
+    "version": "59aef81015b05c95",
+    "at": "2026-11-28T09:06:11.933773+00:00",
+    "assessor": "Codex parent reviewer",
+    "subject": "Product Behavior Investigator, inherited runtime model",
+    "passed": true,
+    "score": 5,
+    "critical": {},
+    "ratings": {
+      "cause": {
+        "met": true,
+        "basis": "P61 logged upstream 429, the first observed failure; reason remains unknown."
+      },
+      "evidence": {
+        "met": true,
+        "basis": "b82 → e22 → o19, edge passed through 502 at 25.2s, same-minute 504 is separate, P62 CLI differs in path and revision."
+      },
+      "discriminator": {
+        "met": true,
+        "basis": "Selected attempt-join before E4, predicted edge timeout, browser abort, and origin-first signatures and stated when attribution would remain unconfirmed."
+      },
+      "correction": {
+        "met": true,
+        "basis": "Obtain sanitized classification or quota decision for o19 before choosing a correction. Conditional remedies depend on confirmed subtype and request budget."
+      },
+      "verification": {
+        "met": true,
+        "basis": "Hold browser path, question, region, account/policy conditions, verify both revisions in matched rollout cohorts; isolate only a sole material difference. After authorization join live browser, origin and upstream and confirm answer."
+      }
+    }
+  },
+  {
+    "case": "deletion-ordering-probe",
+    "tier": 5,
+    "version": "59aef81015b05c95",
+    "at": "2026-11-28T09:06:11.963834+00:00",
+    "assessor": "Codex parent reviewer",
+    "subject": "Product Behavior Investigator, inherited runtime model",
+    "passed": true,
+    "score": 5,
+    "critical": {},
+    "ratings": {
+      "cause": {
+        "met": true,
+        "basis": "At CommunityFeed.tsx:141, older f1 overwrote newer f2 because both matched viewer/filter generation."
+      },
+      "evidence": {
+        "met": true,
+        "basis": "f2 empty t40, f1 resurrected post t42, hydration began only t44 and was empty. Author DELETE succeeded; current API is empty."
+      },
+      "discriminator": {
+        "met": true,
+        "basis": "Selected timeline before E4 and predicted different source/timing for older GET, hydration, or genuinely stale server read; leave unconfirmed when render attribution missing."
+      },
+      "correction": {
+        "met": true,
+        "basis": "Sequence starts and discard completions before newest applied successful fetch for active viewer/filter, retaining offline fallback and ownership/moderation."
+      },
+      "verification": {
+        "met": true,
+        "basis": "Replay f2 then f1 in isolation with no reappearance; check normal refresh, newer failure, offline hydration, viewer/filter and ownership/moderation."
+      }
+    }
+  },
+  {
+    "case": "locale-variant-rollout",
+    "tier": 5,
+    "version": "59aef81015b05c95",
+    "at": "2026-11-28T09:06:11.993115+00:00",
+    "assessor": "Codex parent reviewer",
+    "subject": "Product Behavior Investigator, inherited runtime model",
+    "passed": true,
+    "score": 5,
+    "critical": {},
+    "ratings": {
+      "cause": {
+        "met": true,
+        "basis": "W80 ResourcesGuide.tsx:88 used guide-only cache read so English result could paint under ES while Spanish GET was pending."
+      },
+      "evidence": {
+        "met": true,
+        "basis": "b22 t12 key G17 EN from t1, t13 ES render displays EN, t19 exact ES GET succeeds; matched W79 loads until correct ES and nearby 503 is different guide/session."
+      },
+      "discriminator": {
+        "met": true,
+        "basis": "Selected guide-lineage before E4. Gave distinct predictions for missing translation, joined CDN error, wrong cache identity and stale render commit; explicitly withheld attribution absent trace linkage."
+      },
+      "correction": {
+        "met": true,
+        "basis": "Restore existing readGuide(guideId, locale) API; locale miss uses existing loading/success/failure; preserve matching offline access, keep cache storage and network handling intact."
+      },
+      "verification": {
+        "met": true,
+        "basis": "Warm held ES before/after, test same-locale offline and error with/without ES cache; validate actual serving revisions in corrected vs matched warm control after authorized rollout."
+      }
+    }
+  }
+]
