@@ -61,4 +61,137 @@ def test_checkout_snapshot_and_correlate_traces(tmp_path: Path) -> None:
     )
     assert joined["joined_attempts"]["r1"]["cross_layer_correlated"] is True
     assert joined["joined_attempts"]["r1"]["revisions"] == ["P61"]
+    assert joined["joined_attempts"]["r1"]["revisions_by_layer"] == {"api": ["P61"], "edge": ["P61"]}
+    assert joined["joined_attempts"]["r1"]["id_type"] == "request_id"
     assert joined["unmatched_count"] == 1
+
+
+def test_checkout_snapshot_preserves_first_character_of_dirty_path(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    subprocess.check_call(["git", "-C", str(repo), "init", "-q"])
+    subprocess.check_call(["git", "-C", str(repo), "config", "user.email", "test@example.com"])
+    subprocess.check_call(["git", "-C", str(repo), "config", "user.name", "Test User"])
+    tracked = repo / "tracked.txt"
+    tracked.write_text("v1\n", encoding="utf-8")
+    subprocess.check_call(["git", "-C", str(repo), "add", "tracked.txt"])
+    subprocess.check_call(["git", "-C", str(repo), "commit", "-q", "-m", "init"])
+    tracked.write_text("v2\n", encoding="utf-8")
+
+    snap = json.loads(
+        subprocess.check_output(
+            [sys.executable, str(SCRIPTS / "checkout_snapshot.py"), str(repo)], text=True
+        )
+    )
+    assert snap["is_git_repo"] is True
+    assert snap["is_dirty"] is True
+    assert snap["dirty_paths"] == ["tracked.txt"]
+
+
+def test_correlate_traces_typed_ids_traceparent_provenance_and_sorting(tmp_path: Path) -> None:
+    trace_file = tmp_path / "mixed.json"
+    trace_file.write_text(
+        json.dumps(
+            [
+                {"request_id": "same", "layer": "edge", "revision": "edge-r2", "timestamp": "19"},
+                {"trace_id": "same", "layer": "api", "revision": "api-r1", "timestamp": "2"},
+                {
+                    "headers": {
+                        "traceparent": "00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbb-01"
+                    },
+                    "layer": "worker",
+                    "revision": "worker-r3",
+                    "timestamp": "19",
+                },
+                {
+                    "headers": {
+                        "traceparent": "00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-cccccccccccccccc-01"
+                    },
+                    "layer": "api",
+                    "revision": "api-r1",
+                    "timestamp": "2",
+                },
+                {"request_id": "solo", "layer": "web", "_source": "supplied", "_line": 99},
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    joined = json.loads(
+        subprocess.check_output(
+            [sys.executable, str(SCRIPTS / "correlate_traces.py"), str(trace_file)], text=True
+        )
+    )
+
+    # Same text across request_id and trace_id must never falsely correlate.
+    assert "same" not in joined["joined_attempts"]
+    assert joined["joined_attempts"]["request_id:same"]["cross_layer_correlated"] is False
+    assert joined["joined_attempts"]["trace_id:same"]["cross_layer_correlated"] is False
+    assert len(joined["ambiguous_collisions"]) == 1
+    assert joined["ambiguous_collisions"][0]["value"] == "same"
+    assert joined["ambiguous_collisions"][0]["types"] == ["request_id", "trace_id"]
+
+    # Valid W3C traceparent joins across layers, distinguishes sibling spans, and sorts numerically.
+    tp = joined["joined_attempts"]["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]
+    assert tp["id_type"] == "trace_id"
+    assert tp["cross_layer_correlated"] is True
+    assert tp["join_status"] == "same_trace_multiple_spans"
+    assert tp["spans"] == ["bbbbbbbbbbbbbbbb", "cccccccccccccccc"]
+    assert [ev["timestamp"] for ev in tp["events"]] == ["2", "19"]
+    assert tp["revisions_by_layer"] == {"api": ["api-r1"], "worker": ["worker-r3"]}
+    assert tp["same_layer_revision_conflicts"] == []
+
+    # Parser-owned provenance cannot be spoofed by input _source/_line fields.
+    solo_event = joined["joined_attempts"]["solo"]["events"][0]
+    assert solo_event["source"] == "mixed.json:5"
+    assert joined["unmatched_count"] == 0
+
+
+def test_correlate_traces_har_header_conflict_and_unsupported_otlp(tmp_path: Path) -> None:
+    har_file = tmp_path / "browser.har"
+    har_file.write_text(
+        json.dumps(
+            {
+                "log": {
+                    "entries": [
+                        {
+                            "startedDateTime": "2026-12-01T10:00:00Z",
+                            "time": 42,
+                            "request": {
+                                "method": "POST",
+                                "url": "https://example.test/api/save",
+                                "headers": [{"name": "X-Request-ID", "value": "req-a"}],
+                            },
+                            "response": {
+                                "status": 502,
+                                "headers": [{"name": "X-Request-ID", "value": "req-b"}],
+                            },
+                        }
+                    ]
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    api_file = tmp_path / "api.jsonl"
+    api_file.write_text(
+        json.dumps({"request_id": "req-a", "layer": "api", "revision": "r1"})
+        + "\n"
+        + json.dumps({"request_id": "req-a", "layer": "api", "revision": "r2"})
+        + "\n",
+        encoding="utf-8",
+    )
+    otlp_file = tmp_path / "otlp.json"
+    otlp_file.write_text(json.dumps({"resourceSpans": [{"scopeSpans": []}]}), encoding="utf-8")
+
+    joined = json.loads(
+        subprocess.check_output(
+            [sys.executable, str(SCRIPTS / "correlate_traces.py"), str(har_file), str(api_file), str(otlp_file)],
+            text=True,
+        )
+    )
+    attempt = joined["joined_attempts"]["req-a"]
+    assert attempt["join_status"] == "header_conflict"
+    assert attempt["cross_layer_correlated"] is False
+    assert attempt["same_layer_revision_conflicts"] == ["api"]
+    assert joined["unsupported_record_count"] == 1
