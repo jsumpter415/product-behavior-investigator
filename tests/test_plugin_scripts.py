@@ -30,6 +30,112 @@ def test_evaluate_validate_and_version_fingerprint() -> None:
         subprocess.check_output([sys.executable, str(SCRIPTS / "evaluate.py"), "version"], text=True)
     )
     assert len(ver["version"]) == 16
+    assert len(ver["instructions_version"]) == 16
+    assert len(ver["helpers_version"]) == 16
+    assert len(ver["bank_version"]) == 16
+    assert "skills/product-behavior-investigator/scripts/correlate_traces.py" in ver["files"]
+    assert "skills/product-behavior-investigator/scripts/checkout_snapshot.py" in ver["files"]
+
+
+def test_evaluate_custom_bank_and_subject_filter(tmp_path: Path) -> None:
+    custom_bank = tmp_path / "sealed.json"
+    custom_bank.write_text(
+        json.dumps(
+            [
+                {
+                    "id": "sealed-01",
+                    "tier": 2,
+                    "title": "Typed ID collision control",
+                    "symptom": "Submit fails with 502; edge request_id matches unrelated api trace_id.",
+                    "evidence": [
+                        "edge: request_id=abc status=502",
+                        "api: trace_id=abc status=200",
+                        "client: no retry emitted",
+                    ],
+                    "key": {
+                        "cause": "Edge 502 is unjoined to API 200",
+                        "evidence": "Separate request_id vs trace_id",
+                        "discriminator": "Request matching API request_id or traceparent",
+                        "correction": "Hold fix until exact attempt is joined",
+                        "verification": "Correlate by typed ID on next reproduction",
+                    },
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    val = json.loads(
+        subprocess.check_output(
+            [sys.executable, str(SCRIPTS / "evaluate.py"), "--bank", str(custom_bank), "validate"],
+            text=True,
+        )
+    )
+    assert val["cases"] == 1
+    assert len(val["bank_version"]) == 16
+
+    packet = json.loads(
+        subprocess.check_output(
+            [sys.executable, str(SCRIPTS / "evaluate.py"), "--bank", str(custom_bank), "packet", "sealed-01"],
+            text=True,
+        )
+    )
+    assert "key" not in packet
+    assert packet["id"] == "sealed-01"
+
+    assessment = {
+        "assessor": "reviewer",
+        "subject": "antigravity-test",
+        "ratings": {k: {"met": True, "basis": "verified"} for k in ("cause", "evidence", "discriminator", "correction", "verification")},
+        "critical": {},
+    }
+    graded = json.loads(
+        subprocess.check_output(
+            [sys.executable, str(SCRIPTS / "evaluate.py"), "--bank", str(custom_bank), "grade", "sealed-01"],
+            input=json.dumps(assessment),
+            text=True,
+        )
+    )
+    assert graded["passed"] is True
+    assert graded["helpers_version"]
+    assert graded["bank_version"] == val["bank_version"]
+
+    # Subject filter keeps different subjects isolated.
+    nxt_other = json.loads(
+        subprocess.check_output(
+            [
+                sys.executable,
+                str(SCRIPTS / "evaluate.py"),
+                "--bank",
+                str(custom_bank),
+                "next",
+                "--subject",
+                "other-model",
+            ],
+            input=json.dumps([graded]),
+            text=True,
+        )
+    )
+    assert nxt_other["earned_tier"] == 0
+    assert nxt_other["primary"] == "sealed-01"
+
+    nxt_same = json.loads(
+        subprocess.check_output(
+            [
+                sys.executable,
+                str(SCRIPTS / "evaluate.py"),
+                "--bank",
+                str(custom_bank),
+                "next",
+                "--subject",
+                "antigravity-test",
+            ],
+            input=json.dumps([graded]),
+            text=True,
+        )
+    )
+    assert nxt_same["earned_tier"] == 2
+    assert nxt_same["status"] == "top tier on this suite"
 
 
 def test_checkout_snapshot_and_correlate_traces(tmp_path: Path) -> None:
