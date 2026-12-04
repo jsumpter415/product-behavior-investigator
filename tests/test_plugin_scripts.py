@@ -14,11 +14,23 @@ SCRIPTS = ROOT / "skills" / "product-behavior-investigator" / "scripts"
 def test_plugin_manifest_and_assets() -> None:
     manifest = json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))
     assert manifest["name"] == "product-behavior-investigator"
-    assert manifest["version"] == "1.1.0"
+    assert manifest["version"] == "1.1.2"
+    assert manifest.get("repository") == "https://github.com/jsumpter415/product-behavior-investigator"
     assert len(manifest["suggestedPrompts"]) == 3
     assert (ROOT / manifest["logo"]).is_file()
     for agent_name in ("product-behavior-investigator.md", "trace-correlator.md", "client-state-tracer.md"):
         assert (ROOT / "agents" / agent_name).is_file()
+    primary_agent = (ROOT / "agents" / "product-behavior-investigator.md").read_text(encoding="utf-8")
+    assert "\ntools:\n" not in primary_agent
+    assert "view_file" not in primary_agent
+    skill_md = (ROOT / "skills" / "product-behavior-investigator" / "SKILL.md").read_text(encoding="utf-8")
+    assert "already-consumed state" in skill_md
+    assert "Use the evidence review in the complex investigation workflow." in skill_md
+    complex_md = (
+        ROOT / "skills" / "product-behavior-investigator" / "references" / "complex-investigations.md"
+    ).read_text(encoding="utf-8")
+    assert "trace reachability in both directions" in complex_md
+    assert "typed log-join traces" in complex_md
 
 
 def test_evaluate_validate_and_version_fingerprint() -> None:

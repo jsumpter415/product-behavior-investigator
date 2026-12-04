@@ -1,7 +1,7 @@
 {
   "name": "product-behavior-investigator",
   "displayName": "Product Behavior Investigator",
-  "version": "1.1.0",
+  "version": "1.1.2",
   "description": "Trace user-visible product failures across client, edge, API, and rollout cohorts to the first broken contract, propose the smallest durable correction, and verify recovery with strict evidence hygiene.",
   "author": "Jonathan Sumpter",
   "repository": "https://github.com/jsumpter415/product-behavior-investigator",
