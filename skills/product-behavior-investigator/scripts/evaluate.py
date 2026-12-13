@@ -63,8 +63,16 @@ def version_manifest(bank_path: Path = BANK) -> dict:
     instruction_files = [
         ("skills/product-behavior-investigator/SKILL.md", ROOT / "SKILL.md"),
         (
+            "skills/product-behavior-investigator/references/audit-lessons.md",
+            ROOT / "references" / "audit-lessons.md",
+        ),
+        (
             "skills/product-behavior-investigator/references/complex-investigations.md",
             ROOT / "references" / "complex-investigations.md",
+        ),
+        (
+            "skills/product-behavior-investigator/references/pre-publish-audit.md",
+            ROOT / "references" / "pre-publish-audit.md",
         ),
         (
             "skills/product-behavior-investigator/references/product-profiles.md",
@@ -76,6 +84,10 @@ def version_manifest(bank_path: Path = BANK) -> dict:
         ("agents/client-state-tracer.md", agents_dir / "client-state-tracer.md"),
     ]
     helper_files = [
+        (
+            "skills/product-behavior-investigator/scripts/audit_coverage.py",
+            ROOT / "scripts" / "audit_coverage.py",
+        ),
         (
             "skills/product-behavior-investigator/scripts/checkout_snapshot.py",
             ROOT / "scripts" / "checkout_snapshot.py",

@@ -37,13 +37,50 @@ def snapshot(repo: Path) -> dict:
     short_commit = _git(top_path, "rev-parse", "--short", "HEAD") or ""
     status_raw = _git(top_path, "status", "--porcelain", strip=False)
     status_error: str | None = None
+    dirty_counts: dict[str, int] | None = None
     if status_raw is None:
         dirty_paths: list[str] = []
         is_dirty: bool | None = None
         status_error = "git status --porcelain failed; working-tree cleanliness is unknown."
     else:
-        dirty_paths = [line[3:] for line in status_raw.splitlines() if len(line) >= 4]
+        status_lines = [line for line in status_raw.splitlines() if len(line) >= 4]
+        dirty_paths = [line[3:] for line in status_lines]
         is_dirty = bool(dirty_paths)
+        staged = sum(1 for line in status_lines if line[0] not in (" ", "?"))
+        unstaged = sum(1 for line in status_lines if line[1] != " " and line[:2] != "??")
+        untracked = sum(1 for line in status_lines if line[:2] == "??")
+        dirty_counts = {
+            "staged": staged,
+            "unstaged": unstaged,
+            "untracked": untracked,
+        }
+
+    upstream = _git(top_path, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
+    ahead: int | None = None
+    behind: int | None = None
+    if upstream:
+        counts_raw = _git(top_path, "rev-list", "--left-right", "--count", "HEAD...@{u}")
+        if counts_raw:
+            parts = counts_raw.split()
+            if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+                ahead = int(parts[0])
+                behind = int(parts[1])
+
+    publish_sync_warnings: list[str] = []
+    if is_dirty is True and dirty_counts is not None:
+        publish_sync_warnings.append(
+            f"Working tree has uncommitted changes "
+            f"(staged={dirty_counts['staged']}, unstaged={dirty_counts['unstaged']}, "
+            f"untracked={dirty_counts['untracked']}); remote does not reflect local edits."
+        )
+    if not upstream:
+        publish_sync_warnings.append("Current branch has no configured upstream tracking branch.")
+    else:
+        if ahead and ahead > 0:
+            publish_sync_warnings.append(f"Local branch is ahead of {upstream} by {ahead} commit(s) not pushed to remote.")
+        if behind and behind > 0:
+            publish_sync_warnings.append(f"Local branch is behind {upstream} by {behind} commit(s).")
+
     recent_raw = _git(top_path, "log", "-n", "5", "--oneline") or ""
     recent_commits = [line for line in recent_raw.splitlines() if line.strip()]
 
@@ -55,6 +92,11 @@ def snapshot(repo: Path) -> dict:
         "short_commit": short_commit,
         "is_dirty": is_dirty,
         "dirty_paths": dirty_paths,
+        "dirty_counts": dirty_counts,
+        "upstream": upstream,
+        "ahead": ahead,
+        "behind": behind,
+        "publish_sync_warnings": publish_sync_warnings,
         "recent_commits": recent_commits,
     }
     if status_error is not None:
